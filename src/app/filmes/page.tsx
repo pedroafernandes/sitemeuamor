@@ -3,9 +3,17 @@
 import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { Search, Loader2 } from "lucide-react";
 import { buscarTitulos, type ResultadoBusca } from "@/lib/tmdb";
-import { getFilmesSeries, type FilmeSerie } from "@/lib/filmes";
+import {
+  getFilmesSeries,
+  getResenhas,
+  getTemporadaResenhas,
+  type FilmeSerie,
+  type Resenha,
+  type TemporadaResenha,
+} from "@/lib/filmes";
 import ResultadoBuscaCard from "@/components/filmes/ResultadoBuscaCard";
 import CardFilme from "@/components/filmes/CardFilme";
+import ModalFilme from "@/components/filmes/ModalFilme";
 
 export default function FilmesPage() {
   const [query, setQuery] = useState("");
@@ -13,11 +21,20 @@ export default function FilmesPage() {
   const [buscando, startBusca] = useTransition();
 
   const [filmes, setFilmes] = useState<FilmeSerie[]>([]);
+  const [resenhas, setResenhas] = useState<Resenha[]>([]);
+  const [temporadaResenhas, setTemporadaResenhas] = useState<TemporadaResenha[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const [filmeAberto, setFilmeAberto] = useState<FilmeSerie | null>(null);
 
   async function carregarFilmes() {
-    const dados = await getFilmesSeries();
+    const [dados, resenhasDados, temporadaDados] = await Promise.all([
+      getFilmesSeries(),
+      getResenhas(),
+      getTemporadaResenhas(),
+    ]);
     setFilmes(dados);
+    setResenhas(resenhasDados);
+    setTemporadaResenhas(temporadaDados);
   }
 
   useEffect(() => {
@@ -77,14 +94,38 @@ export default function FilmesPage() {
               <CardFilme
                 key={filme.id}
                 filme={filme}
+                resenhas={resenhas.filter((r) => r.filme_id === filme.id)}
+                temporadaResenhas={temporadaResenhas.filter((r) => r.filme_id === filme.id)}
                 onAtualizar={(atualizado) =>
                   setFilmes((prev) => prev.map((f) => (f.id === atualizado.id ? atualizado : f)))
                 }
+                onAbrir={setFilmeAberto}
               />
             ))}
           </div>
         )}
       </section>
+
+      {filmeAberto && (
+        <ModalFilme
+          filme={filmeAberto}
+          resenhas={resenhas.filter((r) => r.filme_id === filmeAberto.id)}
+          temporadaResenhas={temporadaResenhas.filter((r) => r.filme_id === filmeAberto.id)}
+          onFechar={() => setFilmeAberto(null)}
+          onAtualizarResenha={(resenha) =>
+            setResenhas((prev) => {
+              const existe = prev.some((r) => r.id === resenha.id);
+              return existe ? prev.map((r) => (r.id === resenha.id ? resenha : r)) : [...prev, resenha];
+            })
+          }
+          onAtualizarTemporada={(temporada) =>
+            setTemporadaResenhas((prev) => {
+              const existe = prev.some((r) => r.id === temporada.id);
+              return existe ? prev.map((r) => (r.id === temporada.id ? temporada : r)) : [...prev, temporada];
+            })
+          }
+        />
+      )}
     </div>
   );
 }

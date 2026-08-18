@@ -2,22 +2,41 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Check, Bookmark, Minus, Plus, Film } from "lucide-react";
-import { useUser } from "@/context/UserContext";
-import { atualizarProgressoFilme, atualizarStatusFilme, type FilmeSerie, type StatusFilme } from "@/lib/filmes";
+import { Check, Bookmark, Film, Heart } from "lucide-react";
+import { useUser, type Usuario } from "@/context/UserContext";
+import { NOMES, INICIAIS, CORES } from "@/lib/usuarios";
+import {
+  atualizarStatusFilme,
+  type FilmeSerie,
+  type Resenha,
+  type StatusFilme,
+  type TemporadaResenha,
+} from "@/lib/filmes";
 
-const NOMES: Record<string, string> = { pedro: "Pedro", nicoly: "Nicoly" };
-const INICIAIS: Record<string, string> = { pedro: "P", nicoly: "N" };
-const CORES: Record<string, string> = { pedro: "bg-blue-600", nicoly: "bg-pink-600" };
+const ORDEM_USUARIOS: Usuario[] = ["pedro", "nicoly"];
 
 interface Props {
   filme: FilmeSerie;
+  resenhas: Resenha[];
+  temporadaResenhas: TemporadaResenha[];
   onAtualizar: (filme: FilmeSerie) => void;
+  onAbrir: (filme: FilmeSerie) => void;
 }
 
-export default function CardFilme({ filme, onAtualizar }: Props) {
+export default function CardFilme({ filme, resenhas, temporadaResenhas, onAtualizar, onAbrir }: Props) {
   const { usuario } = useUser();
   const [salvando, setSalvando] = useState(false);
+
+  const notaPorUsuario: Partial<Record<Usuario, number>> = {};
+  for (const u of ORDEM_USUARIOS) {
+    if (filme.tipo === "filme") {
+      const nota = resenhas.find((r) => r.usuario === u)?.nota;
+      if (nota != null) notaPorUsuario[u] = nota;
+    } else {
+      const notas = temporadaResenhas.filter((t) => t.usuario === u).map((t) => t.nota).filter((n): n is number => n != null);
+      if (notas.length) notaPorUsuario[u] = Math.round((notas.reduce((a, b) => a + b, 0) / notas.length) * 2) / 2;
+    }
+  }
 
   async function alternarStatus(novoStatus: StatusFilme) {
     if (!usuario || salvando) return;
@@ -25,22 +44,15 @@ export default function CardFilme({ filme, onAtualizar }: Props) {
     await atualizarStatusFilme(filme.id, novoStatus, usuario);
     onAtualizar({ ...filme, status: novoStatus, atualizado_por: usuario });
     setSalvando(false);
-  }
-
-  async function ajustarProgresso(campo: "temporada" | "episodio", delta: number) {
-    if (!usuario || salvando) return;
-    const temporada = campo === "temporada" ? Math.max(1, filme.temporada_atual + delta) : filme.temporada_atual;
-    const episodio = campo === "episodio" ? Math.max(1, filme.episodio_atual + delta) : filme.episodio_atual;
-
-    setSalvando(true);
-    await atualizarProgressoFilme(filme.id, temporada, episodio, usuario);
-    onAtualizar({ ...filme, temporada_atual: temporada, episodio_atual: episodio, atualizado_por: usuario });
-    setSalvando(false);
+    if (novoStatus === "assistido") onAbrir(filme);
   }
 
   return (
     <div className="flex flex-col overflow-hidden rounded-lg bg-white/5">
-      <div className="relative aspect-2/3 w-full bg-white/10">
+      <button
+        onClick={() => onAbrir(filme)}
+        className="relative aspect-2/3 w-full bg-white/10 text-left"
+      >
         {filme.poster_path ? (
           <Image src={filme.poster_path} alt={filme.titulo} fill className="object-cover" />
         ) : (
@@ -55,75 +67,53 @@ export default function CardFilme({ filme, onAtualizar }: Props) {
         >
           {INICIAIS[filme.adicionado_por]}
         </span>
-      </div>
+
+        {Object.keys(notaPorUsuario).length > 0 && (
+          <div className="absolute bottom-2 left-2 flex flex-col gap-1">
+            {ORDEM_USUARIOS.map((u) => {
+              const nota = notaPorUsuario[u];
+              if (nota == null) return null;
+              return (
+                <span
+                  key={u}
+                  className="flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-xs font-medium text-white"
+                >
+                  {INICIAIS[u]} <Heart size={13} className="fill-pink-500 text-pink-500" /> {nota}
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </button>
 
       <div className="flex flex-1 flex-col gap-2 p-3">
-        <p className="line-clamp-2 text-sm font-medium text-white">{filme.titulo}</p>
+        <button onClick={() => onAbrir(filme)} className="text-left">
+          <p className="line-clamp-2 text-base font-medium text-white hover:underline">{filme.titulo}</p>
+        </button>
 
         <div className="flex gap-2">
           <button
             onClick={() => alternarStatus("assistido")}
             disabled={salvando}
-            className={`flex flex-1 items-center justify-center gap-1 rounded-full px-2 py-1 text-xs transition-colors disabled:opacity-50 ${
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm transition-colors disabled:opacity-50 ${
               filme.status === "assistido" ? "bg-green-600 text-white" : "bg-white/10 text-gray-300 hover:bg-white/20"
             }`}
           >
-            <Check size={12} /> Já vimos
+            <Check size={15} /> Já vimos
           </button>
           <button
             onClick={() => alternarStatus("queremos_ver")}
             disabled={salvando}
-            className={`flex flex-1 items-center justify-center gap-1 rounded-full px-2 py-1 text-xs transition-colors disabled:opacity-50 ${
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm transition-colors disabled:opacity-50 ${
               filme.status === "queremos_ver" ? "bg-yellow-600 text-white" : "bg-white/10 text-gray-300 hover:bg-white/20"
             }`}
           >
-            <Bookmark size={12} /> Queremos ver
+            <Bookmark size={15} /> Queremos ver
           </button>
         </div>
 
-        {filme.tipo === "serie" && (
-          <div className="mt-1 flex items-center justify-between text-xs text-gray-300">
-            <div className="flex items-center gap-1">
-              <span className="text-gray-500">T</span>
-              <button
-                onClick={() => ajustarProgresso("temporada", -1)}
-                disabled={salvando}
-                className="rounded bg-white/10 p-1 hover:bg-white/20 disabled:opacity-50"
-              >
-                <Minus size={10} />
-              </button>
-              <span className="w-4 text-center tabular-nums">{filme.temporada_atual}</span>
-              <button
-                onClick={() => ajustarProgresso("temporada", 1)}
-                disabled={salvando}
-                className="rounded bg-white/10 p-1 hover:bg-white/20 disabled:opacity-50"
-              >
-                <Plus size={10} />
-              </button>
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="text-gray-500">E</span>
-              <button
-                onClick={() => ajustarProgresso("episodio", -1)}
-                disabled={salvando}
-                className="rounded bg-white/10 p-1 hover:bg-white/20 disabled:opacity-50"
-              >
-                <Minus size={10} />
-              </button>
-              <span className="w-4 text-center tabular-nums">{filme.episodio_atual}</span>
-              <button
-                onClick={() => ajustarProgresso("episodio", 1)}
-                disabled={salvando}
-                className="rounded bg-white/10 p-1 hover:bg-white/20 disabled:opacity-50"
-              >
-                <Plus size={10} />
-              </button>
-            </div>
-          </div>
-        )}
-
         {filme.atualizado_por && (
-          <p className="mt-auto text-[10px] text-gray-500">Últ. atualização: {NOMES[filme.atualizado_por]}</p>
+          <p className="mt-auto text-xs text-gray-500">Últ. atualização: {NOMES[filme.atualizado_por]}</p>
         )}
       </div>
     </div>

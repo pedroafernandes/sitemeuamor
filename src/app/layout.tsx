@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { UserProvider } from "@/context/UserContext";
 import ProfileGate from "@/components/ProfileGate";
+import DiaEspecial from "@/components/DiaEspecial";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <UserProvider>
+          <DiaEspecial />
           <ProfileGate>{children}</ProfileGate>
         </UserProvider>
       </body>

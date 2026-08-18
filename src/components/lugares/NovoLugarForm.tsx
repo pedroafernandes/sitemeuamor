@@ -7,15 +7,16 @@ import { adicionarLugar, type StatusLugar } from "@/lib/lugares";
 
 interface Props {
   pin: { lat: number; lng: number };
+  inicial?: { nome?: string; categoria?: string; descricao?: string };
   onSalvo: () => void;
   onCancelar: () => void;
 }
 
-export default function NovoLugarForm({ pin, onSalvo, onCancelar }: Props) {
+export default function NovoLugarForm({ pin, inicial, onSalvo, onCancelar }: Props) {
   const { usuario } = useUser();
-  const [nome, setNome] = useState("");
-  const [categoria, setCategoria] = useState("");
-  const [descricao, setDescricao] = useState("");
+  const [nome, setNome] = useState(inicial?.nome ?? "");
+  const [categoria, setCategoria] = useState(inicial?.categoria ?? "");
+  const [descricao, setDescricao] = useState(inicial?.descricao ?? "");
   const [status, setStatus] = useState<StatusLugar>("queremos_ir");
   const [salvando, setSalvando] = useState(false);
 

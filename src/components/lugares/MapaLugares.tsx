@@ -1,6 +1,7 @@
 "use client";
 
-import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet";
+import { useEffect } from "react";
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Lugar } from "@/lib/lugares";
@@ -33,6 +34,14 @@ function CapturaClique({ onClicarMapa }: { onClicarMapa: (lat: number, lng: numb
   return null;
 }
 
+function CentralizarEm({ pin }: { pin: { lat: number; lng: number } | null }) {
+  const mapa = useMap();
+  useEffect(() => {
+    if (pin) mapa.flyTo([pin.lat, pin.lng], 16);
+  }, [pin, mapa]);
+  return null;
+}
+
 export default function MapaLugares({ lugares, novoPin, onClicarMapa }: Props) {
   const centro: [number, number] =
     lugares.length > 0 ? [lugares[0].latitude, lugares[0].longitude] : CENTRO_PADRAO;
@@ -44,6 +53,7 @@ export default function MapaLugares({ lugares, novoPin, onClicarMapa }: Props) {
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <CapturaClique onClicarMapa={onClicarMapa} />
+      <CentralizarEm pin={novoPin} />
 
       {lugares.map((lugar) => (
         <Marker key={lugar.id} position={[lugar.latitude, lugar.longitude]} icon={iconePadrao}>

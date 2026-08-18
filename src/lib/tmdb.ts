@@ -51,3 +51,42 @@ export async function buscarTitulos(query: string): Promise<ResultadoBusca[]> {
       ano: (item.release_date ?? item.first_air_date ?? "").slice(0, 4) || null,
     }));
 }
+
+export interface TemporadaInfo {
+  numero: number;
+  nome: string;
+  totalEpisodios: number;
+}
+
+export interface DetalhesTitulo {
+  generos: string[];
+  temporadas: TemporadaInfo[];
+}
+
+export async function buscarDetalhes(tmdbId: number, tipo: "filme" | "serie"): Promise<DetalhesTitulo> {
+  const apiKey = process.env.TMDB_API_KEY;
+  if (!apiKey) {
+    throw new Error("TMDB_API_KEY não configurada em .env.local");
+  }
+
+  const caminho = tipo === "filme" ? "movie" : "tv";
+  const url = new URL(`${TMDB_BASE_URL}/${caminho}/${tmdbId}`);
+  url.searchParams.set("api_key", apiKey);
+  url.searchParams.set("language", "pt-BR");
+
+  const res = await fetch(url.toString());
+  if (!res.ok) return { generos: [], temporadas: [] };
+
+  const data: {
+    genres?: { id: number; name: string }[];
+    seasons?: { season_number: number; name: string; episode_count: number }[];
+  } = await res.json();
+
+  return {
+    generos: data.genres?.map((g) => g.name) ?? [],
+    temporadas: (data.seasons ?? [])
+      .filter((s) => s.season_number > 0)
+      .map((s) => ({ numero: s.season_number, nome: s.name, totalEpisodios: s.episode_count }))
+      .sort((a, b) => a.numero - b.numero),
+  };
+}
